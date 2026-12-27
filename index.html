@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#7b2850">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nido">
+<title>Nido</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" tabindex="-1"></main>
+<button id="fab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<nav id="nav" aria-label="Menú"></nav>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><p id="dlgt"></p><div class="two"><button id="no" class="btn">Cancelar</button><button id="yes" class="btn main"></button></div></dialog>
+<dialog id="sheet" aria-labelledby="sht"><form id="fh" autocomplete="off"><div class="sh"><b id="sht">Apuntar</b><button type="button" id="shx">Cerrar</button></div><input id="line" aria-label="Qué hay que hacer" placeholder="Qué hay que hacer" maxlength="300" enterkeyhint="done"><div class="chips" id="chips"></div><div class="chips" id="pick" hidden></div><p class="err" id="errs" role="alert"></p><button class="btn main">Añadir</button><small id="sin">Sin tema, se guarda en Por ordenar.</small></form></dialog>
+<dialog id="day"><label for="dayi">Qué día</label><input id="dayi" type="date"><div class="two stack"><button id="dayno" class="btn">Cancelar</button><button id="dayyes" class="btn main">Poner</button></div></dialog>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
