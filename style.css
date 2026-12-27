@@ -96,3 +96,10 @@ textarea{field-sizing:content}
 a.btn{display:block;color:inherit;text-align:center;text-decoration:none}
 .cal{margin:12px 0 24px}
 .cal small{display:block;margin-top:8px}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.del{min-height:44px;padding:0 4px;font-weight:600}
+fieldset{border:0;border-bottom:1px solid var(--line);margin:0;padding:14px 0 6px}
+.ed{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ed input:not([type=file]){flex:1;margin:0}.ed button{min-height:44px;font-size:15px}
+.in{padding-left:20px}.ed:not(.in) input{font-weight:600}
+.plus{min-height:44px;color:var(--act);font-size:15px}
+#fe>.btn{margin-top:20px}

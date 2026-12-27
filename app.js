@@ -110,7 +110,7 @@ const tRow = (t, { sub = 1, d = 0, m = 0 } = {}) => { const late = !t.done && t.
 const cRow = (c, d = 0) => `<button class="row" data-go="c-${c.id}">${d ? `<span class="day hr">${c.time ? esc(c.time.replace(/^0/, '')) : ic('cal')}</span>` : `<span class="day">${+c.date.slice(8)}<small>${mon(c.date)}</small></span>`}<span class="tx">${esc(c.title)}<small>${esc((d ? ['Termin', c.place] : [cap(DIA[new Date(num(c.date) * 864e5).getUTCDay()]), c.time, c.place]).filter(Boolean).join(' · '))}</small></span>${face(c.who)}</button>`;
 const prog = l => { const n = l.filter(t => !t.done).length; return l.length ? n ? `<span class="num">${n} offen</span>` : `<span class="num">${ic('ok')}</span>` : ''; };
 const nxt = l => { const o = l.filter(t => !t.done).sort(by)[0]; return o ? esc((o.date ? when(o.date) + ': ' : '') + o.title) : l.length ? 'Alles erledigt' : 'Noch leer'; };
-const headr = (back, l, h) => `<div class="top"><button class="back" data-go="${back}">${ic('back')}${esc(l)}</button><h1>${esc(h)}</h1></div>`;
+const headr = (back, l, h, del) => `<div class="top"><div class="bar"><button class="back" data-go="${back}">${ic('back')}${esc(l)}</button>${del ? '<button class="del warn" data-a="borrar">Löschen</button>' : ''}</div><h1>${esc(h)}</h1></div>`;
 
 function hoy() {
   const o = tasks().filter(t => (!t.done || fresh.has(t.id)) && t.date).sort(by), lateR = o.filter(t => until(t.date) < 0), wkR = o.filter(t => until(t.date) >= 0 && until(t.date) <= 7), late = lateR.filter(t => !t.done), wk = wkR.filter(t => !t.done);
@@ -135,7 +135,7 @@ function hoy() {
 const todo = v => `<div class="top"><h1>Alles</h1><div class="seg" role="group" aria-label="Ansicht">${[['semana', 'Woche'], ['meses', 'Monate'], ['temas', 'Themen']].map(x => `<button data-go="${x[0]}" aria-pressed="${x[0] === v}">${x[1]}</button>`).join('')}</div></div>`;
 function temas() {
   const n = tasks().filter(t => t.sub === '' && !t.done).length;
-  return todo('temas') + (n ? `<button class="new" data-go="b-"><span>Unsortiert: ${n === 1 ? '1 Aufgabe' : n + ' Aufgaben'}</span><b>Sortieren</b></button>` : '') + SECS().map(s => { const l = tasks().filter(t => s[3].some(b => b[0] === t.sub)); return go(s[3].length > 1 ? s[0] : 'b-' + s[3][0][0], ic(s[2]), esc(s[1]), nxt(l), prog(l)); }).join('');
+  return todo('temas') + (n ? `<button class="new" data-go="b-"><span>Unsortiert: ${n === 1 ? '1 Aufgabe' : n + ' Aufgaben'}</span><b>Sortieren</b></button>` : '') + SECS().map(s => { const l = tasks().filter(t => s[3].some(b => b[0] === t.sub)); return go(s[3].length > 1 ? s[0] : 'b-' + s[3][0][0], ic(s[2]), esc(s[1]), nxt(l), prog(l)); }).join('') + '<button class="more" data-go="editar">Themen bearbeiten</button>';
 }
 // Tareas, citas y fechas senaladas en una sola lista; en cada dia, las citas primero.
 function lista(f = 'todo') {
@@ -173,6 +173,16 @@ function citas() {
   const a = appts().sort(by), f = a.filter(c => until(c.date) >= 0), p = a.filter(c => until(c.date) < 0).reverse();
   return `<div class="top"><h1>Termine</h1></div>${f.map(c => cRow(c)).join('') || '<p class="empty">Keine anstehenden Termine.</p>'}${p.length ? `<h2>Vergangene</h2>${p.map(c => cRow(c)).join('')}` : ''}`;
 }
+// Cambiar los temas. E es un borrador: no se toca nada hasta guardar. Solo se
+// quita lo que no tiene tareas; el apartado 'otras' se queda, recoge las sueltas.
+let E = null;
+const libre = subs => subs.every(b => b[0] !== 'otras' && !tasks().some(t => t.sub === b[0]));
+function editar() {
+  E = E || structuredClone(S.cfg.secs);
+  const campo = (v, i, j, l, del) => `<div class="ed ${j === '' ? '' : 'in'}"><input data-e="${i}" data-j="${j}" value="${esc(v)}" aria-label="${l}" placeholder="${l}" maxlength="100" autocomplete="off">${del ? `<button type="button" class="warn" data-x="${i}" data-j="${j}" aria-label="Entfernen: ${esc(v || l)}">Entfernen</button>` : ''}</div>`;
+  return headr('temas', 'Alles', 'Themen bearbeiten') + `<small>Entfernen geht nur, wenn keine Aufgaben mehr darin sind.</small><form id="fe">${E.map((s, i) => `<fieldset>${campo(s[1], i, '', 'Name des Themas', libre(s[3]))}${s[3].length > 1 ? s[3].map((b, j) => campo(b[1], i, j, 'Name des Unterthemas', libre([b]))).join('') : ''}<button type="button" class="plus" data-mas="${i}">Unterthema hinzufügen</button></fieldset>`).join('')}<button type="button" class="btn" data-mas="">Thema hinzufügen</button>${foot()}`;
+}
+function borrador(fn, sel) { fn(); draw(); dirty = true; if (sel) document.querySelector(sel)?.focus(); }
 function sec(id) { const s = SECS().find(x => x[0] === id); return s && headr('temas', 'Alles', s[1]) + s[3].map(b => { const l = tasks().filter(t => t.sub === b[0]); return go('b-' + b[0], '', esc(b[1]), nxt(l), prog(l)); }).join(''); }
 function sub(id) {
   if (id === '') { const l = tasks().filter(t => t.sub === '' && (!t.done || fresh.has(t.id))).sort(by);
@@ -182,12 +192,12 @@ function sub(id) {
 const inp = (id, l, v, x = '') => `<label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${x}>`;
 const area = (id, l, v) => `<label for="${id}">${l}</label><textarea id="${id}">${esc(v)}</textarea>`;
 const opts = (l, v) => l.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('');
-const foot = n => `<p class="err" id="err" role="alert"></p><div class="stack"><button class="btn main">Speichern</button>${n ? '' : '<button type="button" class="btn warn" data-a="borrar">Löschen</button>'}</div></form>`;
+const foot = () => `<p class="err" id="err" role="alert"></p><div class="stack"><button class="btn main">Speichern</button></div></form>`;
 // Se vuelve a la lista de la que se vino.
 const nameOf = h => h === 'hoy' ? 'Heute' : h === 'citas' ? 'Termine' : h === 'cambios' ? 'Änderungen' : h.startsWith('b-') && (h === 'b-' || SUBS().some(b => b.id === h.slice(2))) ? subName(h.slice(2)) : 'Alles';
 function tarea(id) {
   const t = tasks().find(x => x.id === id); if (!t) return;
-  return headr(prev, nameOf(prev), 'Aufgabe') + `<form id="ft" data-id="${id}">${inp('title', 'Was ist zu tun', t.title, 'maxlength="300" autocomplete="off"')}${inp('date', 'Bis wann', t.date, 'type="date"')}<label for="who">Wer</label><select id="who">${opts(['yo', 'pareja', 'dos'].map(w => [w, who(w)]), t.who)}</select><label for="sub">Thema</label><select id="sub">${opts([['', 'Unsortiert'], ...SUBS().map(x => [x.id, x.name])], t.sub)}</select>${area('note', 'Details: Unterlagen, Telefonnummern, Notizen', t.note)}${foot()}`;
+  return headr(prev, nameOf(prev), 'Aufgabe', 1) + `<form id="ft" data-id="${id}">${inp('title', 'Was ist zu tun', t.title, 'maxlength="300" autocomplete="off"')}${inp('date', 'Bis wann', t.date, 'type="date"')}<label for="who">Wer</label><select id="who">${opts(['yo', 'pareja', 'dos'].map(w => [w, who(w)]), t.who)}</select><label for="sub">Thema</label><select id="sub">${opts([['', 'Unsortiert'], ...SUBS().map(x => [x.id, x.name])], t.sub)}</select>${area('note', 'Details: Unterlagen, Telefonnummern, Notizen', t.note)}${foot()}`;
 }
 // Enlace que abre Google Calendar con la cita rellena; la guarda la persona. Solo
 // van titulo, dia, hora y sitio: las notas no salen de la app.
@@ -201,7 +211,7 @@ function calUrl(c) {
 }
 function cita(id) {
   const n = id === 'nueva', c = n ? { title: '', date: '', time: '', place: '', note: '', after: '', who: 'dos' } : appts().find(x => x.id === id); if (!c) return;
-  return headr(n ? 'citas' : prev, n ? 'Termine' : nameOf(prev), n ? 'Neuer Termin' : 'Termin') + `<form id="fc" data-id="${n ? '' : id}">${inp('title', 'Bei wem oder wofür', c.title, 'maxlength="300" autocomplete="off"')}<div class="two"><div>${inp('date', 'Tag', c.date, 'type="date"')}</div><div>${inp('time', 'Uhrzeit', c.time, 'type="time"')}</div></div>${inp('place', 'Wo', c.place, 'maxlength="300" autocomplete="off"')}<label for="who">Wer geht hin</label><select id="who">${opts([...(c.who ? [] : [['', 'Noch offen']]), ...['yo', 'pareja', 'dos'].map(w => [w, who(w)])], c.who)}</select>${area('note', 'Was mitbringen oder fragen', c.note)}${n ? '' : area('after', 'Was kam dabei heraus', c.after)}${foot(n)}` + (n || until(c.date) < 0 ? '' : `<div class="cal"><a class="btn" id="cal" target="_blank" rel="noopener noreferrer" href="${esc(calUrl(c))}">In Google Kalender eintragen</a><small>Übernimmt Titel, Tag, Uhrzeit und Ort, nicht die Notizen. Änderst du den Termin später hier, ändere ihn auch dort.</small></div>`);
+  return headr(n ? 'citas' : prev, n ? 'Termine' : nameOf(prev), n ? 'Neuer Termin' : 'Termin', !n) + `<form id="fc" data-id="${n ? '' : id}">${inp('title', 'Bei wem oder wofür', c.title, 'maxlength="300" autocomplete="off"')}<div class="two"><div>${inp('date', 'Tag', c.date, 'type="date"')}</div><div>${inp('time', 'Uhrzeit', c.time, 'type="time"')}</div></div>${inp('place', 'Wo', c.place, 'maxlength="300" autocomplete="off"')}<label for="who">Wer geht hin</label><select id="who">${opts([...(c.who ? [] : [['', 'Noch offen']]), ...['yo', 'pareja', 'dos'].map(w => [w, who(w)])], c.who)}</select>${area('note', 'Was mitbringen oder fragen', c.note)}${n ? '' : area('after', 'Was kam dabei heraus', c.after)}${foot()}` + (n || until(c.date) < 0 ? '' : `<div class="cal"><a class="btn" id="cal" target="_blank" rel="noopener noreferrer" href="${esc(calUrl(c))}">In Google Kalender eintragen</a><small>Übernimmt Titel, Tag, Uhrzeit und Ort, nicht die Notizen. Änderst du den Termin später hier, ändere ihn auch dort.</small></div>`);
 }
 function ajustes() {
   return `<div class="top"><h1>Einstellungen</h1></div><form id="fs">${inp('due', esc(S.cfg.cuenta?.campo || 'Ein wichtiges Datum'), S.set.due, 'type="date"')}<div class="two"><div>${inp('yo', 'Eine Person', S.set.yo, 'maxlength="40"')}</div><div>${inp('pareja', 'Die andere', S.set.pareja, 'maxlength="40"')}</div></div><label for="me">Dieses Handy gehört</label><select id="me">${opts([['yo', S.set.yo], ['pareja', S.set.pareja]], D.me)}</select><p class="err" id="err" role="alert"></p><div class="stack"><button class="btn main">Speichern</button></div></form>
@@ -210,11 +220,12 @@ function ajustes() {
   <h2>Deine Daten</h2><p>${linked() ? 'Gespeichert auf diesem Gerät und im privaten Repository.' : 'Nur auf diesem Gerät gespeichert.'} ${S.set.copia ? `Letzte Kopie: ${long(S.set.copia)}.` : 'Es gibt noch keine Kopie.'}</p>
   <div class="stack"><button class="btn" data-a="copia">Kopie speichern</button><button class="btn" data-a="cargar">Datei laden</button><input type="file" id="file" accept=".json,application/json" hidden><button class="btn warn" data-a="vaciar">Alles auf diesem Gerät löschen</button></div>`;
 }
-const VIEWS = { hoy, semana, meses, temas, citas, ajustes, cambios };
+const VIEWS = { hoy, semana, meses, temas, citas, ajustes, cambios, editar };
 let last = '', dirty = false;
 function draw() {
   const h = location.hash.slice(1) || 'hoy', p = h.slice(2);
   if (h !== last) { fresh.clear(); nuevos.clear(); if (last && !/^[tc]-/.test(last)) prev = last; }
+  if (h !== 'editar') E = null;
   if (h === 'cambios') { for (const x of unseen()) nuevos.add(x.id); seeAll(); }
   if (['semana', 'meses', 'temas'].includes(h) && D.vista !== h) { D.vista = h; saveD(); }
   const html = (Object.hasOwn(VIEWS, h) ? VIEWS[h]() : h.startsWith('s-') ? sec(h) : h.startsWith('b-') ? sub(p) : h.startsWith('t-') ? tarea(p) : h.startsWith('c-') ? cita(p) : '') || '';
@@ -342,13 +353,22 @@ document.addEventListener('click', e => {
   else if (d.q) { if (Q[d.q]) Q[d.q] = ''; else Q.open = Q.open === d.q ? '' : d.q; hoja(); }
   else if (d.p) { const k = Q.open, set = v => { if (v) { Q[k] = v; Q.open = ''; } hoja(); }; if (d.p === '?') dia().then(set); else set(d.p); }
   else if (d.mv) { if (d.n) mover(d.mv, plus(today(), +d.n)); else dia().then(v => { if (v) mover(d.mv, v); }); }
+  else if (d.x) borrador(() => { const s = E[d.x]; if (d.j === '') E.splice(d.x, 1); else s[3].splice(d.j, 1); });
+  else if (d.mas === '') borrador(() => E.push(['s-' + uid(), '', 'list', [['x' + uid(), '']]]), `[data-e="${E.length}"]`);
+  else if (d.mas) borrador(() => { const s = E[d.mas]; if (s[3].length === 1) s[3][0][1] = s[3][0][1] || s[1]; s[3].push(['x' + uid(), '']); }, `[data-e="${d.mas}"][data-j="${E[d.mas][3].length}"]`);
   else if (d.f) { filter = d.f; draw(); }
   else if (d.tick) { const t = S.tasks.find(x => x.id === d.tick), was = t.done, act = t.act; if (was) fresh.delete(t.id); else fresh.add(t.id); touch(S.tasks, t.id, { done: !was }, was ? 'undo' : 'done'); save(); draw(); document.querySelector(`[data-tick="${t.id}"]`)?.focus({ preventScroll: true }); toast(was ? 'Wieder offen' : 'Erledigt', () => { if (was) fresh.add(t.id); else fresh.delete(t.id); touch(S.tasks, t.id, { done: was, act }); }); }
 });
-document.addEventListener('input', e => { if (e.target.closest('#ft,#fc')) dirty = true; });
+document.addEventListener('input', e => { if (e.target.closest('#ft,#fc,#fe')) dirty = true; const d = e.target.dataset; if (d.e) { const s = E[d.e]; if (d.j === '') s[1] = e.target.value; else s[3][d.j][1] = e.target.value; } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, v = i => $(i).value.trim(), id = f.dataset.id, bad = m => { $('err').textContent = m; };
   if (f.id === 'fs') { S.set = { ...S.set, due: v('due'), yo: v('yo') || 'Ich', pareja: v('pareja') || 'Partner', u: Date.now() }; D.me = v('me'); saveD(); save(); draw(); toast('Gespeichert'); return; }
+  if (f.id === 'fe') {
+    const secs = E.map(s => [s[0], s[1].trim(), s[2], s[3].map(b => [b[0], (s[3].length === 1 ? s[1] : b[1]).trim()])]), old = S.cfg.secs;
+    if (secs.some(s => !s[1] || s[3].some(b => !b[1]))) return bad('Gib jedem Thema einen Namen');
+    const pon = x => { S.cfg = { ...S.cfg, secs: x, u: Math.max(Date.now(), S.cfg.u + 1) }; };
+    pon(secs); dirty = false; save(); location.hash = 'temas'; toast('Gespeichert', () => pon(old)); return;
+  }
   if (f.id === 'fg') { conectar({ repo: v('repo').replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), key: v('ghk') }); return; }
   if (f.id === 'fh') {
     if (!v('line')) { $('errs').textContent = 'Schreib auf, was zu tun ist'; $('line').focus(); return; }
@@ -375,9 +395,9 @@ document.addEventListener('change', e => {
 addEventListener('hashchange', draw);
 addEventListener('online', run);
 setInterval(() => { if (!document.hidden) run(); }, 60000);
-const typing = () => !!document.querySelector('#ft,#fc') || !!$('quick')?.value || (!!document.querySelector('#fs') && !!document.activeElement?.matches('input,select'));
+const typing = () => !!document.querySelector('#ft,#fc,#fe') || !!$('quick')?.value || (!!document.querySelector('#fs') && !!document.activeElement?.matches('input,select'));
 addEventListener('storage', e => { if (e.key === KEY) { S = load(); if (!typing()) draw(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (timer && linked()) run(); return; } run(); if (!document.hidden && !typing() && !document.querySelector('#ft,#fc,#fs')) draw(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (timer && linked()) run(); return; } run(); if (!document.hidden && !typing() && !document.querySelector('#ft,#fc,#fe,#fs')) draw(); });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });
 $('shx').onclick = () => $('sheet').close();
 draw();
