@@ -37,6 +37,10 @@ function demo() {
     tasks: DEMO.tasks.map((x, i) => ({ id: 'd' + i, sub: x[0], title: x[1], date: x[2] === null ? '' : plus(t, x[2]), who: x[3], note: x[4] || '', done: !!x[5], u: 0, ...act(x[6]) })),
     appts: DEMO.appts.map((x, i) => ({ id: 'c' + i, title: x[0], date: plus(t, x[1]), time: x[2], place: x[3], note: x[4], after: '', who: x[5], u: 0, ...act(x[6]) })) };
 }
+// Dos clases de tarea: acciones y decisiones. Si nadie lo ha elegido (sin tipo),
+// se deduce del texto; en cuanto se elige, manda lo elegido.
+const pinta = x => /entscheid|aussuchen|auswählen|engeren? wahl|steht fest|^[^:]*\?\s*$/i.test(x);
+const dec = t => t.tipo ? t.tipo === 'e' : pinta(t.title);
 const HECHO = { add: 'hat hinzugefügt', done: 'hat erledigt', undo: 'hat wieder geöffnet', date: 'hat verschoben', edit: 'hat geändert', del: 'hat gelöscht' };
 function cleanCfg(c) {
   const s = x => typeof x === 'string' ? x.slice(0, 200) : '', ok = x => typeof x === 'string' && /^[a-z][\w-]{0,40}$/.test(x);
@@ -55,7 +59,7 @@ function clean(o) {
   const set = o.set || {}, cfg = cleanCfg(o.cfg), subs = subsOf(cfg.secs);
   return { v: 1, demo: o.demo === true, cfg,
     set: { due: isDate(set.due) ? set.due : '', yo: s(set.yo) || 'Ich', pareja: s(set.pareja) || 'Partner', copia: isDate(set.copia) ? set.copia : '', u: u(set) },
-    tasks: o.tasks.filter(x => x && id(x)).map(x => ({ id: x.id, sub: x.sub === '' || subs.some(b => b.id === x.sub) ? x.sub : 'otras', title: s(x.title) || 'Ohne Titel', date: isDate(x.date) ? x.date : '', who: ['yo', 'pareja', 'dos'].includes(x.who) ? x.who : 'dos', note: s(x.note), done: x.done === true, u: u(x), ...act(x), ...(x.del === true && { del: true }) })),
+    tasks: o.tasks.filter(x => x && id(x)).map(x => ({ id: x.id, sub: x.sub === '' || subs.some(b => b.id === x.sub) ? x.sub : 'otras', title: s(x.title) || 'Ohne Titel', date: isDate(x.date) ? x.date : '', who: ['yo', 'pareja', 'dos'].includes(x.who) ? x.who : 'dos', note: s(x.note), ...(['a', 'e'].includes(x.tipo) && { tipo: x.tipo }), done: x.done === true, u: u(x), ...act(x), ...(x.del === true && { del: true }) })),
     appts: o.appts.filter(x => x && id(x) && isDate(x.date)).map(x => ({ id: x.id, title: s(x.title) || 'Termin', date: x.date, time: /^\d\d:\d\d$/.test(x.time) ? x.time : '', place: s(x.place), note: s(x.note), after: s(x.after), who: ['yo', 'pareja', 'dos'].includes(x.who) ? x.who : '', u: u(x), ...act(x), ...(x.del === true && { del: true }) })) };
 }
 // Junta dos copias elemento a elemento: gana el cambio mas reciente. Un borrado
@@ -108,10 +112,10 @@ const face = w => w ? `<span class="who" role="img" aria-label="${esc(who(w))}">
 // Cada tema tiene su color, por orden. La barra se llena con lo terminado.
 const tono = id => { const i = SECS().findIndex(s => s[0] === id || s[3].some(b => b[0] === id)); return i < 0 ? '' : 'k' + i % 7; };
 const barra = l => l.length ? `<span class="pb"><i style="width:${l.filter(t => t.done).length / l.length * 100}%"></i></span>` : '';
-const chip = s => `<span class="chip">${ic(s[2] === 'list' && /^auto/i.test(s[1]) ? 'car' : s[2])}</span>`;
+const chip = s => `<span class="chip">${ic(s[2] === 'list' && (s[0] === 's-auto' || /^auto/i.test(s[1])) ? 'car' : s[2])}</span>`;
 const swipe = (id, row) => `<div class="sw" data-sw="${id}"><button class="swd" data-rm="${id}" tabindex="-1" aria-hidden="true">Löschen</button>${row}</div>`;
-const tRow = (t, { sub = 1, d = 0, m = 0 } = {}) => { const late = !t.done && t.date && until(t.date) < 0;
-  return `${swipe('t-' + t.id, `<div class="row ${tono(t.sub)} ${t.done ? 'done' : ''} ${late ? 'late' : ''}"><button class="tick" data-tick="${t.id}" aria-pressed="${t.done}" aria-label="Erledigt: ${esc(t.title)}"><span>${t.done ? ic('ok') : ''}</span></button><button class="open" data-go="t-${t.id}"><span class="ti">${esc(t.title)}</span><small>${[t.done ? (fresh.has(t.id) ? 'Gerade erledigt' : 'Erledigt') : d && !late ? '' : t.date ? when(t.date) : 'Ohne Datum', sub && subName(t.sub)].filter(Boolean).map(esc).join(' · ')}</small></button>${face(t.who)}</div>`)}${m && late ? `<div class="move" role="group" aria-label="Verschieben: ${esc(t.title)}"><button data-mv="${t.id}" data-n="1">Morgen</button><button data-mv="${t.id}" data-n="7">In einer Woche</button><button data-mv="${t.id}">Anderer Tag</button></div>` : ''}`; };
+const tRow = (t, { sub = 1, d = 0, m = 0 } = {}) => { const late = !t.done && t.date && until(t.date) < 0, q = dec(t), he = q ? 'Entschieden' : 'Erledigt';
+  return `${swipe('t-' + t.id, `<div class="row ${q ? 'dec' : ''} ${tono(t.sub)} ${t.done ? 'done' : ''} ${late ? 'late' : ''}"><button class="tick" data-tick="${t.id}" aria-pressed="${t.done}" aria-label="${he}: ${esc(t.title)}"><span>${t.done ? ic('ok') : q ? '<b aria-hidden="true">?</b>' : ''}</span></button><button class="open" data-go="t-${t.id}"><span class="ti">${esc(t.title)}</span><small>${q && !t.done ? '<em class="dt">Entscheidung</em> ' : ''}${[t.done ? (fresh.has(t.id) ? 'Gerade ' + he.toLowerCase() : he) : d && !late ? '' : t.date ? when(t.date) : 'Ohne Datum', sub && subName(t.sub)].filter(Boolean).map(esc).join(' · ')}</small></button>${face(t.who)}</div>`)}${m && late ? `<div class="move" role="group" aria-label="Verschieben: ${esc(t.title)}"><button data-mv="${t.id}" data-n="1">Morgen</button><button data-mv="${t.id}" data-n="7">In einer Woche</button><button data-mv="${t.id}">Anderer Tag</button></div>` : ''}`; };
 const cRow = (c, d = 0) => swipe('c-' + c.id, `<button class="row" data-go="c-${c.id}">${d ? `<span class="day hr">${c.time ? esc(c.time.replace(/^0/, '')) : ic('cal')}</span>` : `<span class="day">${+c.date.slice(8)}<small>${mon(c.date)}</small></span>`}<span class="tx"><b class="ti">${esc(c.title)}</b><small>${esc((d ? ['Termin', c.place] : [cap(DIA[new Date(num(c.date) * 864e5).getUTCDay()]), c.time, c.place]).filter(Boolean).join(' · '))}</small></span>${face(c.who)}</button>`);
 const prog = l => { const n = l.filter(t => !t.done).length; return l.length ? n ? `<span class="num">${n} offen</span>` : `<span class="num">${ic('ok')}</span>` : ''; };
 const nxt = l => { const o = l.filter(t => !t.done).sort(by)[0]; return o ? esc((o.date ? when(o.date) + ': ' : '') + o.title) : l.length ? 'Alles erledigt' : 'Noch leer'; };
@@ -205,12 +209,13 @@ function editar() {
   return headr('temas', 'Alles', 'Themen bearbeiten') + `<small>Entfernen geht nur, wenn keine Aufgaben mehr darin sind.</small><form id="fe">${E.map((s, i) => `<fieldset>${campo(s[1], i, '', 'Name des Themas', libre(s[3]))}${s[3].length > 1 ? s[3].map((b, j) => campo(b[1], i, j, 'Name des Unterthemas', libre([b]))).join('') : ''}<button type="button" class="plus" data-mas="${i}">Unterthema hinzufügen</button></fieldset>`).join('')}<button type="button" class="btn" data-mas="">Thema hinzufügen</button>${foot()}`;
 }
 function borrador(fn, sel) { fn(); draw(); dirty = true; if (sel) document.querySelector(sel)?.focus(); }
-function sec(id) { const s = SECS().find(x => x[0] === id); return s && headr('temas', 'Alles', s[1], 0, id) + s[3].map(b => { const l = tasks().filter(t => t.sub === b[0]); return go('b-' + b[0], '', esc(b[1]), nxt(l), prog(l), l); }).join(''); }
+function sec(id) { const s = SECS().find(x => x[0] === id); return s && headr('temas', 'Alles', s[1], 0, id) + s[3].map(b => { const l = tasks().filter(t => t.sub === b[0]); return go('b-' + b[0], '', esc(b[1]), nxt(l), prog(l), l); }).join('') + masSub(id); }
+const masSub = id => `<button class="more" data-nsub="${id}">+ Unterthema hinzufügen</button>`;
 function sub(id) {
   if (id === '') { const l = tasks().filter(t => t.sub === '' && (!t.done || fresh.has(t.id))).sort(by);
     return headr('temas', 'Alles', 'Unsortiert') + (l.map(t => `${tRow(t, { sub: 0 })}<label class="sort">Thema<select data-sort="${t.id}">${opts([['', 'Thema wählen'], ...SUBS().map(b => [b.id, b.name])], '')}</select></label>`).join('') || '<p class="empty">Alles ist sortiert.</p>'); }
   const b = SUBS().find(x => x.id === id); if (!b) return; const one = b.sec[3].length === 1, l = tasks().filter(t => t.sub === id).sort((a, z) => a.done - z.done || by(a, z));
-  return headr(one ? 'temas' : b.sec[0], one ? 'Alles' : b.sec[1], one ? b.sec[1] : b.name, 0, id) + `<form id="fq" data-sub="${id}"><input id="quick" aria-label="Aufgabe hinzufügen" placeholder="Aufgabe hinzufügen" maxlength="300" autocomplete="off" enterkeyhint="done"><button class="btn main">Hinzufügen</button></form><p class="err" id="err" role="alert"></p>` + (l.map(t => tRow(t, { sub: 0 })).join('') || '<p class="empty">Hier ist noch nichts.</p>'); }
+  return headr(one ? 'temas' : b.sec[0], one ? 'Alles' : b.sec[1], one ? b.sec[1] : b.name, 0, id) + `<form id="fq" data-sub="${id}"><input id="quick" aria-label="Aufgabe hinzufügen" placeholder="Aufgabe hinzufügen" maxlength="300" autocomplete="off" enterkeyhint="done"><button class="btn main">Hinzufügen</button></form><p class="err" id="err" role="alert"></p>` + (l.map(t => tRow(t, { sub: 0 })).join('') || '<p class="empty">Hier ist noch nichts.</p>') + (one ? masSub(b.sec[0]) : ''); }
 const inp = (id, l, v, x = '') => `<label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${x}>`;
 const area = (id, l, v) => `<label for="${id}">${l}</label><textarea id="${id}">${esc(v)}</textarea>`;
 const opts = (l, v) => l.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('');
@@ -219,7 +224,7 @@ const foot = () => `<p class="err" id="err" role="alert"></p><div class="stack">
 const nameOf = h => h === 'hoy' ? 'Heute' : h === 'citas' ? 'Termine' : h === 'cambios' ? 'Änderungen' : h.startsWith('b-') && (h === 'b-' || SUBS().some(b => b.id === h.slice(2))) ? subName(h.slice(2)) : 'Alles';
 function tarea(id) {
   const t = tasks().find(x => x.id === id); if (!t) return;
-  return headr(prev, nameOf(prev), 'Aufgabe', 1) + `<form id="ft" data-id="${id}">${inp('title', 'Was ist zu tun', t.title, 'maxlength="300" autocomplete="off"')}${inp('date', 'Bis wann', t.date, 'type="date"')}<label for="who">Wer</label><select id="who">${opts(['yo', 'pareja', 'dos'].map(w => [w, who(w)]), t.who)}</select><label for="sub">Thema</label><select id="sub">${opts([['', 'Unsortiert'], ...SUBS().map(x => [x.id, x.name])], t.sub)}</select>${area('note', 'Details: Unterlagen, Telefonnummern, Notizen', t.note)}${foot()}`;
+  return headr(prev, nameOf(prev), 'Aufgabe', 1) + `<form id="ft" data-id="${id}">${inp('title', 'Was ist zu tun', t.title, 'maxlength="300" autocomplete="off"')}<label for="tipo">Art</label><select id="tipo">${opts([['a', 'Aktion: etwas tun'], ['e', 'Entscheidung: etwas festlegen']], dec(t) ? 'e' : 'a')}</select>${inp('date', 'Bis wann', t.date, 'type="date"')}<label for="who">Wer</label><select id="who">${opts(['yo', 'pareja', 'dos'].map(w => [w, who(w)]), t.who)}</select><label for="sub">Thema</label><select id="sub">${opts([['', 'Unsortiert'], ...SUBS().map(x => [x.id, x.name])], t.sub)}</select>${area('note', 'Details: Unterlagen, Telefonnummern, Notizen', t.note)}${foot()}`;
 }
 // Enlace que abre Google Calendar con la cita rellena; la guarda la persona. Solo
 // van titulo, dia, hora y sitio: las notas no salen de la app.
@@ -274,17 +279,27 @@ function quitar(k, salir) {
 function marcar(id) {
   const t = S.tasks.find(x => x.id === id), was = t.done, act = t.act; if (was) fresh.delete(id); else fresh.add(id);
   touch(S.tasks, id, { done: !was }, was ? 'undo' : 'done'); save(); draw(); const e = document.querySelector(`[data-tick="${id}"]`); e?.focus({ preventScroll: true }); if (!was) hojas(e?.firstElementChild);
-  toast(was ? 'Wieder offen' : 'Erledigt', () => { if (was) fresh.add(id); else fresh.delete(id); touch(S.tasks, id, { done: was, act }); });
+  toast(was ? 'Wieder offen' : dec(t) ? 'Entschieden' : 'Erledigt', () => { if (was) fresh.add(id); else fresh.delete(id); touch(S.tasks, id, { done: was, act }); });
 }
 // Temas: id es 's-...' para un tema y el id a secas para un subtema. Un tema con
 // un solo subtema se ve como uno, asi que los dos llevan el mismo nombre.
 const ponSecs = secs => { S.cfg = { ...S.cfg, secs, u: Math.max(Date.now(), S.cfg.u + 1) }; };
 const temaDe = id => id.startsWith('s-') ? SECS().find(s => s[0] === id) : SUBS().find(b => b.id === id)?.sec;
-function cambiaTemas(fn) { const old = S.cfg.secs, n = structuredClone(old); fn(n); ponSecs(n.filter(s => s[3].length)); save(); return () => ponSecs(old); }
+function cambiaTemas(fn) { const old = S.cfg.secs, n = structuredClone(old); fn(n); for (const s of n) if (s[3].length === 1) s[3][0][1] = s[1]; ponSecs(n.filter(s => s[3].length)); save(); return () => ponSecs(old); }
 function nombrar(id, v) {
   return cambiaTemas(n => { for (const s of n) { const one = s[3].length === 1; if (s[0] === id || (one && s[3][0][0] === id)) { s[1] = v; if (one) s[3][0][1] = v; } else for (const b of s[3]) if (b[0] === id) b[1] = v; } });
 }
 function quitaTema(id) { const f = cambiaTemas(n => { for (const s of n) s[3] = s[0] === id ? [] : s[3].filter(b => b[0] !== id); }); draw(); toast('Gelöscht', f); }
+// Al dividir un tema que era uno solo, sus tareas se quedan en 'Allgemein'.
+function nuevoSub(id, v) {
+  const b = 'x' + uid(), f = cambiaTemas(n => { const s = n.find(x => x[0] === id); if (s[3].length === 1) s[3][0][1] = 'Allgemein'; s[3].push([b, v]); });
+  if (location.hash.slice(1) === id) draw(); else location.hash = id;
+  toast('Unterthema hinzugefügt', () => { if (!tasks().some(t => t.sub === b)) f(); });
+}
+function pideSub(e, id) {
+  e.outerHTML = `<form id="fu" data-id="${id}"><input id="nsub" aria-label="Name des Unterthemas" placeholder="Name des Unterthemas" maxlength="100" autocomplete="off" enterkeyhint="done"><button class="btn main">Hinzufügen</button></form>`;
+  $('nsub').focus(); $('fu').scrollIntoView({ block: 'center' });
+}
 // Tocar el titulo lo convierte en un campo. Se guarda al salir de el o con Intro.
 function renombrar() {
   const b = document.querySelector('[data-ren]'); if (!b) return; const id = b.dataset.ren, h = b.parentElement, was = b.textContent; let no = false;
@@ -298,9 +313,9 @@ function renombrar() {
 function menu(k) {
   const id = k.slice(2), t = k[0] === 't' && tasks().find(x => x.id === id), c = k[0] === 'c' && appts().find(x => x.id === id), tid = k.startsWith('s-') ? k : id, s = !t && !c && id && temaDe(tid); if (!t && !c && !s) return;
   const sub = s && s[3].find(b => b[0] === tid), one = s && s[3].length === 1, ir = () => { location.hash = k; draw(); };
-  const l = t ? [[t.done ? 'Wieder öffnen' : 'Erledigt', () => marcar(id)], ...(t.done ? [] : [['Auf morgen verschieben', () => mover(id, plus(today(), 1))], ['Anderer Tag', () => dia().then(v => { if (v) mover(id, v); })]]), ['Bearbeiten', ir], ['Löschen', () => quitar(k), 1]]
+  const l = t ? [[t.done ? 'Wieder öffnen' : dec(t) ? 'Entschieden' : 'Erledigt', () => marcar(id)], [dec(t) ? 'Als Aktion markieren' : 'Als Entscheidung markieren', () => { const o = { tipo: t.tipo, act: t.act }; touch(S.tasks, id, { tipo: dec(t) ? 'a' : 'e' }, 'edit'); save(); draw(); toast('Gespeichert', () => touch(S.tasks, id, o)); }], ...(t.done ? [] : [['Auf morgen verschieben', () => mover(id, plus(today(), 1))], ['Anderer Tag', () => dia().then(v => { if (v) mover(id, v); })]]), ['Bearbeiten', ir], ['Löschen', () => quitar(k), 1]]
     : c ? [['Bearbeiten', ir], ['Löschen', () => quitar(k), 1]]
-    : [['Umbenennen', () => { ir(); renombrar(); }], ...(libre(sub && !one ? [sub] : s[3]) ? [['Löschen', () => quitaTema(one ? s[0] : tid), 1]] : [])];
+    : [['Umbenennen', () => { ir(); renombrar(); }], ...(sub && !one ? [] : [['Unterthema hinzufügen', () => { ir(); const e = document.querySelector('[data-nsub]'); if (e) pideSub(e, s[0]); }]]), ...(libre(sub && !one ? [sub] : s[3]) ? [['Löschen', () => quitaTema(one ? s[0] : tid), 1]] : [])];
   $('menut').textContent = t ? t.title : c ? c.title : sub && !one ? sub[1] : s[1];
   $('menul').innerHTML = l.map((x, i) => `<button class="btn ${x[2] ? 'warn' : ''}" data-m="${i}">${x[0]}</button>`).join('');
   $('menul').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { e.stopPropagation(); $('menu').close(); l[b.dataset.m][1](); } };
@@ -350,7 +365,9 @@ for (const i of ['sheet', 'menu']) { const d = $(i); let y = null, n = 0;
 }
 
 // Apuntar: una linea, y lo demas si apetece. Q es lo que se lleva elegido.
+const clase = () => { const e = Q.tipo ? Q.tipo === 'e' : pinta($('line').value); for (const b of $('tipos').children) b.setAttribute('aria-pressed', (b.dataset.tipo === 'e') === e); };
 function hoja() {
+  clase();
   const n = { date: 'Datum', who: 'Wer', sub: 'Thema' }, v = { date: Q.date && when(Q.date), who: Q.who && who(Q.who), sub: Q.sub && subName(Q.sub) };
   $('chips').innerHTML = Object.keys(n).map(k => `<button type="button" data-q="${k}" ${v[k] ? `class="on" aria-label="${n[k]} entfernen: ${esc(v[k])}"` : `aria-expanded="${Q.open === k}"`}>${esc(v[k] || n[k])}${v[k] ? '<span aria-hidden="true"> ✕</span>' : ''}</button>`).join('');
   const o = Q.open === 'date' ? [[today(), 'Heute'], [plus(today(), 1), 'Morgen'], [plus(today(), 7), 'In einer Woche'], ['?', 'Anderer Tag']] : Q.open === 'who' ? ['yo', 'pareja', 'dos'].map(w => [w, who(w)]) : Q.open === 'sub' ? SUBS().map(b => [b.id, b.name]) : [];
@@ -455,6 +472,7 @@ document.addEventListener('click', e => {
   else if (d.go) { if (!dirty) location.hash = d.go; else ask('Ohne Speichern verlassen?', 'Verlassen').then(y => { if (y) location.hash = d.go; }); }
   else if (d.a) ACT[d.a]();
   else if (d.add) { if (d.add === 'cita') location.hash = 'c-nueva'; else { const s = SECS().find(x => x[0] === location.hash.slice(1)); apuntar(s && s[3][0][0]); } }
+  else if (d.tipo) { Q.tipo = d.tipo; clase(); }
   else if (d.q) { if (Q[d.q]) Q[d.q] = ''; else Q.open = Q.open === d.q ? '' : d.q; hoja(); }
   else if (d.p) { const k = Q.open, set = v => { if (v) { Q[k] = v; Q.open = ''; } hoja(); }; if (d.p === '?') dia().then(set); else set(d.p); }
   else if (d.mv) { if (d.n) mover(d.mv, plus(today(), +d.n)); else dia().then(v => { if (v) mover(d.mv, v); }); }
@@ -465,8 +483,9 @@ document.addEventListener('click', e => {
   else if (d.tick) marcar(d.tick);
   else if (d.rm) { abierta = null; quitar(d.rm); }
   else if (d.ren) renombrar();
+  else if (d.nsub) pideSub(b, d.nsub);
 });
-document.addEventListener('input', e => { if (e.target.closest('#ft,#fc,#fe')) dirty = true; const d = e.target.dataset; if (d.e) { const s = E[d.e]; if (d.j === '') s[1] = e.target.value; else s[3][d.j][1] = e.target.value; } });
+document.addEventListener('input', e => { if (e.target.id === 'line') clase(); if (e.target.closest('#ft,#fc,#fe')) dirty = true; const d = e.target.dataset; if (d.e) { const s = E[d.e]; if (d.j === '') s[1] = e.target.value; else s[3][d.j][1] = e.target.value; } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, v = i => $(i).value.trim(), id = f.dataset.id, bad = m => { $('err').textContent = m; };
   if (f.id === 'fs') { S.set = { ...S.set, due: v('due'), yo: v('yo') || 'Ich', pareja: v('pareja') || 'Partner', u: Date.now() }; D.me = v('me'); saveD(); save(); draw(); toast('Gespeichert'); return; }
@@ -475,10 +494,11 @@ document.addEventListener('submit', e => {
     if (secs.some(s => !s[1] || s[3].some(b => !b[1]))) return bad('Gib jedem Thema einen Namen');
     ponSecs(secs); dirty = false; save(); location.hash = 'temas'; toast('Gespeichert', () => ponSecs(old)); return;
   }
+  if (f.id === 'fu') { if (v('nsub')) nuevoSub(id, v('nsub')); else $('nsub').focus(); return; }
   if (f.id === 'fg') { conectar({ repo: v('repo').replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), key: v('ghk') }); return; }
   if (f.id === 'fh') {
     if (!v('line')) { $('errs').textContent = 'Schreib auf, was zu tun ist'; $('line').focus(); return; }
-    const sub = Q.sub || '', id = add(S.tasks, { sub, title: v('line'), date: Q.date || '', who: Q.who || 'dos', note: '', done: false });
+    const sub = Q.sub || '', id = add(S.tasks, { sub, title: v('line'), date: Q.date || '', who: Q.who || 'dos', note: '', ...(Q.tipo && { tipo: Q.tipo }), done: false });
     Q = {}; $('line').value = ''; $('sheet').close(); save(); draw(); toast(`Notiert unter ${subName(sub)}`, () => touch(S.tasks, id, { del: true, act: undefined })); return;
   }
   if (f.id === 'fq') {
@@ -489,7 +509,7 @@ document.addEventListener('submit', e => {
   const task = f.id === 'ft';
   if (!v('title')) return bad(task ? 'Schreib auf, was zu tun ist' : 'Schreib auf, bei wem der Termin ist');
   if (!task && !v('date')) return bad('Wähl den Tag des Termins');
-  const o = task ? { title: v('title'), date: v('date'), who: v('who'), sub: v('sub'), note: v('note') } : { title: v('title'), date: v('date'), time: v('time'), place: v('place'), who: v('who'), note: v('note'), ...($('after') && { after: v('after') }) };
+  const o = task ? { title: v('title'), date: v('date'), who: v('who'), sub: v('sub'), note: v('note'), ...(x0 => v('tipo') === (dec(x0) ? 'e' : 'a') ? {} : { tipo: v('tipo') })(S.tasks.find(i => i.id === id)) } : { title: v('title'), date: v('date'), time: v('time'), place: v('place'), who: v('who'), note: v('note'), ...($('after') && { after: v('after') }) };
   const l = task ? S.tasks : S.appts;
   if (id) { const x = l.find(i => i.id === id), c = Object.keys(o).filter(k => o[k] !== x[k]); if (c.length) touch(l, id, o, c.length === 1 && c[0] === 'date' ? 'date' : 'edit', c.length === 1 && c[0] === 'date' ? x.date : undefined); }
   else add(l, { after: '', ...o });
@@ -498,10 +518,10 @@ document.addEventListener('submit', e => {
 document.addEventListener('change', e => {
   const q = e.target.dataset.sort; if (q && e.target.value) { const sub = e.target.value, act = S.tasks.find(x => x.id === q).act; touch(S.tasks, q, { sub }, 'edit'); save(); draw(); toast(`Gespeichert unter ${subName(sub)}`, () => touch(S.tasks, q, { sub: '', act })); return; }
   if (e.target.id === 'file' && e.target.files[0]) { cargar(e.target.files[0]); e.target.value = ''; } });
-addEventListener('hashchange', () => { if (!$('rin') || location.hash.slice(1) !== last) draw(); });
+addEventListener('hashchange', () => { if (!$('rin') && !$('nsub') || location.hash.slice(1) !== last) draw(); });
 addEventListener('online', run);
 setInterval(() => { if (!document.hidden) run(); }, 60000);
-const typing = () => !!document.querySelector('#ft,#fc,#fe,#rin') || !!$('quick')?.value || (!!document.querySelector('#fs') && !!document.activeElement?.matches('input,select'));
+const typing = () => !!document.querySelector('#ft,#fc,#fe,#rin,#nsub') || !!$('quick')?.value || (!!document.querySelector('#fs') && !!document.activeElement?.matches('input,select'));
 addEventListener('storage', e => { if (e.key === KEY) { S = load(); if (!typing()) draw(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (timer && linked()) run(); return; } run(); if (!document.hidden && !typing() && !document.querySelector('#ft,#fc,#fe,#fs')) draw(); });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });

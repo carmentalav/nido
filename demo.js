@@ -6,6 +6,7 @@ const DEMO = {
   tasks: [
     ['papeles', 'Bibliotheksausweis verlängern', -1, 'yo', 'Alten Ausweis mitnehmen.'],
     ['casa', 'Pflanzen gießen', 3, 'pareja', '', 0, ['date', 'pareja', 5, 1]],
+    ['casa', 'Welche Farbe für das Regal?', 2, 'dos'],
     ['casa', 'Farbe kaufen', 4, 'dos'],
     ['casa', 'Lampe reparieren', 20, 'pareja'],
     ['casa', 'Glühbirnen kaufen', -2, 'pareja', '', 1, ['done', 'pareja', 3]],
