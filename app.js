@@ -6,7 +6,7 @@ const CFG = { u: 0, cuenta: null, secs: [['s-casa', 'Zuhause', 'home', [['casa',
 const subsOf = secs => secs.flatMap(s => s[3].map(b => ({ id: b[0], name: b[1], sec: s })));
 const SECS = () => S.cfg.secs, SUBS = () => subsOf(S.cfg.secs);
 const ICON = {
-  pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', pulse: 'M3 12h4l3-8 4 16 3-8h4', cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  car: 'M3 16v-4l2-6h14l2 6v4zM3 12h18M6 16v3M18 16v3', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', pulse: 'M3 12h4l3-8 4 16 3-8h4', cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   heart: 'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z', case: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
   home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', line: 'M6 4v16M6 6h12M6 12h8M6 18h11',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', ok: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', go: 'M9 5l7 7-7 7',
@@ -101,30 +101,50 @@ function ask(m, yes) {
     $('yes').onclick = () => d.close('si'); $('no').onclick = () => d.close(''); d.onclose = () => r(d.returnValue === 'si'); d.showModal(); });
 }
 
-const go = (h, icon, a, b, c = '') => `<button class="row" data-go="${h}">${icon}<span class="tx">${a}<small>${b}</small></span>${c}${ic('go')}</button>`;
+const go = (h, icon, a, b, c = '', l = []) => `<button class="row tema ${tono(h.replace(/^b-/, ''))}" data-go="${h}">${icon}<span class="tx"><b>${a}</b><small>${b}</small>${barra(l)}</span>${c}${ic('go')}</button>`;
 const ini = w => { const a = [...S.set[w].trim()], b = [...S.set[w === 'yo' ? 'pareja' : 'yo'].trim()], up = x => (x || '').toUpperCase(); return up(a[0]) === up(b[0]) ? up(a[0]) + (a[1] || '') : up(a[0]); };
 const face = w => w ? `<span class="who" role="img" aria-label="${esc(who(w))}">${(w === 'dos' ? ['yo', 'pareja'] : [w]).map(x => `<i class="${x}">${esc(ini(x))}</i>`).join('')}</span>` : '';
 // d: la fecha ya esta en el titulo del grupo. m: con botones para mover lo atrasado.
+// Cada tema tiene su color, por orden. La barra se llena con lo terminado.
+const tono = id => { const i = SECS().findIndex(s => s[0] === id || s[3].some(b => b[0] === id)); return i < 0 ? '' : 'k' + i % 7; };
+const barra = l => l.length ? `<span class="pb"><i style="width:${l.filter(t => t.done).length / l.length * 100}%"></i></span>` : '';
+const chip = s => `<span class="chip">${ic(s[2] === 'list' && /^auto/i.test(s[1]) ? 'car' : s[2])}</span>`;
 const swipe = (id, row) => `<div class="sw" data-sw="${id}"><button class="swd" data-rm="${id}" tabindex="-1" aria-hidden="true">Löschen</button>${row}</div>`;
 const tRow = (t, { sub = 1, d = 0, m = 0 } = {}) => { const late = !t.done && t.date && until(t.date) < 0;
-  return `${swipe('t-' + t.id, `<div class="row ${t.done ? 'done' : ''} ${late ? 'late' : ''}"><button class="tick" data-tick="${t.id}" aria-pressed="${t.done}" aria-label="Erledigt: ${esc(t.title)}"><span>${t.done ? ic('ok') : ''}</span></button><button class="open" data-go="t-${t.id}"><span class="ti">${esc(t.title)}</span><small>${[t.done ? (fresh.has(t.id) ? 'Gerade erledigt' : 'Erledigt') : d && !late ? '' : t.date ? when(t.date) : 'Ohne Datum', sub && subName(t.sub)].filter(Boolean).map(esc).join(' · ')}</small></button>${face(t.who)}</div>`)}${m && late ? `<div class="move" role="group" aria-label="Verschieben: ${esc(t.title)}"><button data-mv="${t.id}" data-n="1">Morgen</button><button data-mv="${t.id}" data-n="7">In einer Woche</button><button data-mv="${t.id}">Anderer Tag</button></div>` : ''}`; };
-const cRow = (c, d = 0) => swipe('c-' + c.id, `<button class="row" data-go="c-${c.id}">${d ? `<span class="day hr">${c.time ? esc(c.time.replace(/^0/, '')) : ic('cal')}</span>` : `<span class="day">${+c.date.slice(8)}<small>${mon(c.date)}</small></span>`}<span class="tx">${esc(c.title)}<small>${esc((d ? ['Termin', c.place] : [cap(DIA[new Date(num(c.date) * 864e5).getUTCDay()]), c.time, c.place]).filter(Boolean).join(' · '))}</small></span>${face(c.who)}</button>`);
+  return `${swipe('t-' + t.id, `<div class="row ${tono(t.sub)} ${t.done ? 'done' : ''} ${late ? 'late' : ''}"><button class="tick" data-tick="${t.id}" aria-pressed="${t.done}" aria-label="Erledigt: ${esc(t.title)}"><span>${t.done ? ic('ok') : ''}</span></button><button class="open" data-go="t-${t.id}"><span class="ti">${esc(t.title)}</span><small>${[t.done ? (fresh.has(t.id) ? 'Gerade erledigt' : 'Erledigt') : d && !late ? '' : t.date ? when(t.date) : 'Ohne Datum', sub && subName(t.sub)].filter(Boolean).map(esc).join(' · ')}</small></button>${face(t.who)}</div>`)}${m && late ? `<div class="move" role="group" aria-label="Verschieben: ${esc(t.title)}"><button data-mv="${t.id}" data-n="1">Morgen</button><button data-mv="${t.id}" data-n="7">In einer Woche</button><button data-mv="${t.id}">Anderer Tag</button></div>` : ''}`; };
+const cRow = (c, d = 0) => swipe('c-' + c.id, `<button class="row" data-go="c-${c.id}">${d ? `<span class="day hr">${c.time ? esc(c.time.replace(/^0/, '')) : ic('cal')}</span>` : `<span class="day">${+c.date.slice(8)}<small>${mon(c.date)}</small></span>`}<span class="tx"><b class="ti">${esc(c.title)}</b><small>${esc((d ? ['Termin', c.place] : [cap(DIA[new Date(num(c.date) * 864e5).getUTCDay()]), c.time, c.place]).filter(Boolean).join(' · '))}</small></span>${face(c.who)}</button>`);
 const prog = l => { const n = l.filter(t => !t.done).length; return l.length ? n ? `<span class="num">${n} offen</span>` : `<span class="num">${ic('ok')}</span>` : ''; };
 const nxt = l => { const o = l.filter(t => !t.done).sort(by)[0]; return o ? esc((o.date ? when(o.date) + ': ' : '') + o.title) : l.length ? 'Alles erledigt' : 'Noch leer'; };
 const titulo = (id, h) => `<button class="ren" data-ren="${id}" aria-label="${esc(h)}, umbenennen">${esc(h)}${ic('pen')}</button>`;
 const headr = (back, l, h, del, ren) => `<div class="top"><div class="bar"><button class="back" data-go="${back}">${ic('back')}${esc(l)}</button>${del ? '<button class="del warn" data-a="borrar">Löschen</button>' : ''}</div><h1>${ren ? titulo(ren, h) : esc(h)}</h1></div>`;
 
+// El dibujo de la cabecera. El sol recorre el arco segun lo que ha pasado (f, de 0 a 1).
+function nido(f) {
+  const a = Math.PI * Math.max(0, Math.min(1, f)), x = (80 - 66 * Math.cos(a)).toFixed(1), y = (96 - 74 * Math.sin(a)).toFixed(1);
+  return `<svg class="hills" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="h1" d="M0 16Q25 0 52 12T100 6V30H0z"/><path class="h2" d="M0 24Q35 10 65 20T100 16V30H0z"/></svg>
+  <svg class="nest" viewBox="0 0 160 136" aria-hidden="true"><path class="arc" d="M14 96A66 74 0 0 1 146 96"/><circle class="glow" cx="${x}" cy="${y}" r="16"/><circle class="sun" cx="${x}" cy="${y}" r="11"/>
+  <g transform="translate(-52 -34) scale(.62)"><path d="M350 222Q250 252 130 244" stroke="#7a4a2b" stroke-width="10"/><g fill="#2f8f5b"><path d="M134 244q-24-20-36 2q18 14 36-2z"/><path d="M286 232q4-30 28-24q0 24-28 24z"/><path d="M146 246q-12 22 8 28q14-14-8-28z"/></g>
+  <g class="bird"><path d="M236 196l26-12-6 22z" fill="#cf4527"/><ellipse cx="212" cy="198" rx="31" ry="27" fill="#f0704f"/><path d="M190 212q20 16 42 2q-8 14-22 14t-20-16z" fill="#ffd9b0"/><path d="M212 192q24-6 26 14q-20 10-26-14z" fill="#cf4527"/><path d="M182 192l-13 6 13 5z" fill="#ffb02e"/><circle cx="194" cy="190" r="4" fill="#17324d"/><circle cx="195.3" cy="188.7" r="1.3" fill="#fff"/></g>
+  <path d="M164 212h94q-4 36-47 36t-47-36z" fill="#b57a45"/><path d="M160 213q50 12 102-1M168 224q42 14 88-2M178 236q34 9 66-1M184 214l16 28M222 216l-14 28M246 214l-18 28" stroke="#8a5529" stroke-width="3"/></g></svg>`;
+}
+// Al terminar algo salen volando unas hojas desde su circulo.
+function hojas(e) {
+  if (!e || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const b = e.getBoundingClientRect(), f = document.createElement('div'); f.className = 'fx'; f.style.left = b.left + 13 + 'px'; f.style.top = b.top + b.height / 2 + 'px';
+  f.innerHTML = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2, d = 40 + Math.random() * 45; return `<i class="k${i % 7}" style="--x:${(Math.cos(a) * d).toFixed()}px;--y:${(Math.sin(a) * d).toFixed()}px"></i>`; }).join('');
+  document.body.append(f); setTimeout(() => f.remove(), 900);
+}
 function hoy() {
   const o = tasks().filter(t => (!t.done || fresh.has(t.id)) && t.date).sort(by), lateR = o.filter(t => until(t.date) < 0), wkR = o.filter(t => until(t.date) >= 0 && until(t.date) <= 7), late = lateR.filter(t => !t.done), wk = wkR.filter(t => !t.done);
   const c = appts().filter(x => until(x.date) >= 0).sort(by)[0], left = S.set.due ? until(S.set.due) : null, q = S.cfg.cuenta, f = q ? q.fecha : 'Termin', d = q ? q.dias - left : 0;
   const st = !tasks().length && !c ? 'Noch nichts eingetragen' : late.length ? `${late.length === 1 ? '1 Sache ist überfällig' : `${late.length} Sachen sind überfällig`}` : wk.length ? `Nichts überfällig. Diese Woche ${wk.length === 1 ? '1 Sache' : wk.length + ' Sachen'}` : 'Diese Woche ist alles im Griff';
-  let h = `<header class="hero">`;
-  const falta = n => `${n === 1 ? 'Noch 1 Tag' : `Noch ${n} Tage`} bis zum ${long(S.set.due).split(' ').slice(1).join(' ')}`;
+  let h = `<header class="hero">${nido(q && left !== null ? d / q.dias : .5)}<div class="ht">`;
+  const falta = n => `${n === 1 ? 'Noch 1 Tag' : `Noch ${n} Tage`} bis zum ${long(S.set.due).split(' ').slice(1).join('\u00a0')}`;
   if (left === null) h += `<h1>Hallo</h1><small>Trag ein Datum ein, dann läuft hier der Countdown</small><button class="btn hb" data-go="ajustes">Datum eintragen</button>`;
   else if (left < 0) h += `<h1>${-left} ${left === -1 ? 'Tag' : 'Tage'}</h1><small>seit dem ${esc(f)}</small>`;
   else if (!q || d < 0) h += `<h1>${left === 0 ? 'Heute' : left + (left === 1 ? ' Tag' : ' Tage')}</h1><small>${left === 0 ? long(S.set.due) : falta(left)}</small>`;
-  else h += `<h1>${esc(q.paso)} ${Math.floor(d / 7)}+${d % 7}</h1><small>${left === 0 ? `Heute ist der ${esc(f)}` : falta(left)}</small><div class="track"><i style="width:${Math.max(2, Math.min(100, d / q.dias * 100))}%"></i></div><div class="ticks"><span>${esc(q.paso)} 0</span><span>${Math.round(q.dias / 14)}</span><span>${Math.round(q.dias / 7)}</span></div>`;
-  h += `<p class="st">${st}</p><small id="sync" ${linked() ? '' : 'hidden'}>${esc(state())}</small></header>`;
+  else h += `<h1>${esc(q.paso)} ${Math.floor(d / 7)}+${d % 7}</h1><small>${left === 0 ? `Heute ist der ${esc(f)}` : falta(left)}</small>`;
+  h += `<p class="st">${st}</p><small id="sync" ${linked() ? '' : 'hidden'}>${esc(state())}</small></div></header>`;
   if (broken) h += `<div class="note">Dieser Browser kann nichts speichern. Beim Schließen geht alles verloren.</div>`;
   if (S.demo) h += `<div class="note">Das sind erfundene Beispieldaten. <button data-a="empezar">Mit leerer App starten</button></div>`;
   else if (!linked() && tasks().length && (!S.set.copia || until(S.set.copia) < -7)) h += `<div class="note">${S.set.copia ? 'Die letzte Kopie ist über eine Woche alt.' : 'Du hast noch keine Sicherungskopie gemacht.'} <button data-a="copia">Jetzt Kopie machen</button></div>`;
@@ -137,7 +157,7 @@ function hoy() {
 const todo = v => `<div class="top"><h1>Alles</h1><div class="seg" role="group" aria-label="Ansicht">${[['semana', 'Woche'], ['meses', 'Monate'], ['temas', 'Themen']].map(x => `<button data-go="${x[0]}" aria-pressed="${x[0] === v}">${x[1]}</button>`).join('')}</div></div>`;
 function temas() {
   const n = tasks().filter(t => t.sub === '' && !t.done).length;
-  return todo('temas') + (n ? `<button class="new" data-go="b-"><span>Unsortiert: ${n === 1 ? '1 Aufgabe' : n + ' Aufgaben'}</span><b>Sortieren</b></button>` : '') + SECS().map(s => { const l = tasks().filter(t => s[3].some(b => b[0] === t.sub)); return go(s[3].length > 1 ? s[0] : 'b-' + s[3][0][0], ic(s[2]), esc(s[1]), nxt(l), prog(l)); }).join('') + '<button class="more" data-go="editar">Themen bearbeiten</button>';
+  return todo('temas') + (n ? `<button class="new" data-go="b-"><span>Unsortiert: ${n === 1 ? '1 Aufgabe' : n + ' Aufgaben'}</span><b>Sortieren</b></button>` : '') + SECS().map(s => { const l = tasks().filter(t => s[3].some(b => b[0] === t.sub)); return go(s[3].length > 1 ? s[0] : 'b-' + s[3][0][0], chip(s), esc(s[1]), nxt(l), prog(l), l); }).join('') + '<button class="more" data-go="editar">Themen bearbeiten</button>';
 }
 // Tareas, citas y fechas senaladas en una sola lista; en cada dia, las citas primero.
 function lista(f = 'todo') {
@@ -185,7 +205,7 @@ function editar() {
   return headr('temas', 'Alles', 'Themen bearbeiten') + `<small>Entfernen geht nur, wenn keine Aufgaben mehr darin sind.</small><form id="fe">${E.map((s, i) => `<fieldset>${campo(s[1], i, '', 'Name des Themas', libre(s[3]))}${s[3].length > 1 ? s[3].map((b, j) => campo(b[1], i, j, 'Name des Unterthemas', libre([b]))).join('') : ''}<button type="button" class="plus" data-mas="${i}">Unterthema hinzufügen</button></fieldset>`).join('')}<button type="button" class="btn" data-mas="">Thema hinzufügen</button>${foot()}`;
 }
 function borrador(fn, sel) { fn(); draw(); dirty = true; if (sel) document.querySelector(sel)?.focus(); }
-function sec(id) { const s = SECS().find(x => x[0] === id); return s && headr('temas', 'Alles', s[1], 0, id) + s[3].map(b => { const l = tasks().filter(t => t.sub === b[0]); return go('b-' + b[0], '', esc(b[1]), nxt(l), prog(l)); }).join(''); }
+function sec(id) { const s = SECS().find(x => x[0] === id); return s && headr('temas', 'Alles', s[1], 0, id) + s[3].map(b => { const l = tasks().filter(t => t.sub === b[0]); return go('b-' + b[0], '', esc(b[1]), nxt(l), prog(l), l); }).join(''); }
 function sub(id) {
   if (id === '') { const l = tasks().filter(t => t.sub === '' && (!t.done || fresh.has(t.id))).sort(by);
     return headr('temas', 'Alles', 'Unsortiert') + (l.map(t => `${tRow(t, { sub: 0 })}<label class="sort">Thema<select data-sort="${t.id}">${opts([['', 'Thema wählen'], ...SUBS().map(b => [b.id, b.name])], '')}</select></label>`).join('') || '<p class="empty">Alles ist sortiert.</p>'); }
@@ -237,7 +257,7 @@ function draw() {
   const add = h === 'citas' ? 'cita' : /^(hoy|semana|meses|temas)$|^s-/.test(h) ? 'tarea' : '';
   $('fab').hidden = !add; $('fab').dataset.add = add; $('fab').setAttribute('aria-label', add === 'cita' ? 'Termin hinzufügen' : 'Aufgabe notieren');
   const tab = h.startsWith('c-') ? 'citas' : h === 'cambios' ? 'hoy' : ['hoy', 'citas', 'ajustes'].includes(h) ? h : 'todo';
-  $('nav').innerHTML = [['hoy', 'Heute', 'home'], ['todo', 'Alles', 'list'], ['citas', 'Termine', 'cal'], ['ajustes', 'Einstellungen', 'gear']].map(n => `<button data-go="${n[0] === 'todo' ? (Object.hasOwn(VIEWS, D.vista) ? D.vista : 'semana') : n[0]}" ${tab === n[0] ? 'aria-current="page"' : ''}>${ic(n[2])}${n[1]}</button>`).join('');
+  $('nav').innerHTML = [['hoy', 'Heute', 'home'], ['todo', 'Alles', 'list'], ['citas', 'Termine', 'cal'], ['ajustes', 'Einstellungen', 'gear']].map(n => `<button data-go="${n[0] === 'todo' ? (Object.hasOwn(VIEWS, D.vista) ? D.vista : 'semana') : n[0]}" ${tab === n[0] ? 'aria-current="page"' : ''}>${ic(n[2])}<span>${n[1]}</span></button>`).join('');
   if (h !== last) { scrollTo(0, 0); if (last) $('app').focus({ preventScroll: true }); last = h; }
 }
 // k dice que ha pasado, para la pantalla de cambios. Al deshacer no se pone: se
@@ -253,7 +273,7 @@ function quitar(k, salir) {
 }
 function marcar(id) {
   const t = S.tasks.find(x => x.id === id), was = t.done, act = t.act; if (was) fresh.delete(id); else fresh.add(id);
-  touch(S.tasks, id, { done: !was }, was ? 'undo' : 'done'); save(); draw(); document.querySelector(`[data-tick="${id}"]`)?.focus({ preventScroll: true });
+  touch(S.tasks, id, { done: !was }, was ? 'undo' : 'done'); save(); draw(); const e = document.querySelector(`[data-tick="${id}"]`); e?.focus({ preventScroll: true }); if (!was) hojas(e?.firstElementChild);
   toast(was ? 'Wieder offen' : 'Erledigt', () => { if (was) fresh.add(id); else fresh.delete(id); touch(S.tasks, id, { done: was, act }); });
 }
 // Temas: id es 's-...' para un tema y el id a secas para un subtema. Un tema con
